@@ -1,10 +1,15 @@
 import "dotenv/config";
 import express from "express";
+import ejs from "ejs";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
 import { generateText } from "ai";
 import { google } from "@ai-sdk/google";
 
 const app = express();
+const publicDirectory = fileURLToPath(new URL("./public/", import.meta.url));
+const chatTemplate = readFileSync(new URL("./views/home.ejs", import.meta.url), "utf8");
 const models = [
   { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite" },
 ];
@@ -22,8 +27,7 @@ const chatSchema = new mongoose.Schema({
 }, { timestamps: true });
 const Chat = mongoose.models.chat || mongoose.model("chat", chatSchema);
 
-app.set("view engine", "ejs");
-app.use(express.static("public"));
+app.use(express.static(publicDirectory));
 app.use(express.urlencoded({ extended: true, limit: "32kb" }));
 
 let connection;
@@ -54,7 +58,8 @@ function validModel(value) {
 
 async function renderChat(res, model, error = "", status = 200) {
   const chats = await Chat.find().sort({ createdAt: 1, _id: 1 }).lean();
-  return res.status(status).render("home", { chats, models, selectedModel: model, error });
+  const html = ejs.render(chatTemplate, { chats, models, selectedModel: model, error });
+  return res.status(status).type("html").send(html);
 }
 
 app.get("/", async (req, res) => {
